@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>F1 Canlı</title>
+
+  <!-- Google Fonts: Chakra Petch + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,500;0,600;0,700;1,600;1,700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            racing: ['"Chakra Petch"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            f1: {
+              red: '#E10600',
+              redBright: '#FF1E1E',
+              bg: '#08080C',
+              surface: '#111118',
+              card: '#15151F',
+              elevated: '#1C1C28',
+              border: 'rgba(255, 255, 255, 0.08)',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="bg-f1-bg text-zinc-100 font-racing antialiased selection:bg-f1-red selection:text-white overflow-x-hidden">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-40 hidden lg:hidden"></div>
+
+  <div class="min-h-screen flex">
+    <!-- ==================== LEFT SIDEBAR ==================== -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 shrink-0 bg-[#0B0B11] border-r border-white/[0.07] flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-300">
+      <div>
+        <!-- Brand Header with Red Flag Icon -->
+        <div class="h-16 px-5 flex items-center justify-between border-b border-white/[0.07]">
+          <div class="flex items-center gap-3">
+            <img src="assets/icons/red-flag.svg" alt="Red Flag Pit Wall" class="h-9 w-9 shrink-0" />
+            <div>
+              <div class="text-base font-bold tracking-wider uppercase leading-none text-white">
+                F1 <span class="text-f1-red">CANLI</span>
+              </div>
+              <div class="text-[10px] tracking-[0.18em] text-zinc-500 uppercase mt-1">
+                2026 SEZONU
+              </div>
+            </div>
+          </div>
+          <button id="sidebar-close-btn" class="lg:hidden text-zinc-400 hover:text-white p-1" aria-label="Menüyü Kapat">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Optional Team Filter / Focus Mode -->
+        <div class="px-3 pt-4 pb-1">
+          <div class="rounded-lg bg-white/[0.03] border border-white/[0.07] p-2.5 space-y-1.5">
+            <div class="flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-zinc-400">
+              <span class="flex items-center gap-1.5">
+                <span id="team-color-dot" class="w-2 h-2 rounded-full bg-[#E10600]"></span>
+                <span>Takım Modu</span>
+              </span>
+              <span class="text-zinc-600">İsteğe Bağlı</span>
+            </div>
+            <select id="team-selector" class="w-full bg-[#09090F] border border-white/10 hover:border-white/25 rounded-md px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none cursor-pointer">
+              <option value="ALL">Tüm Grid (Hepsi)</option>
+              <option value="McLaren">McLaren</option>
+              <option value="Mercedes">Mercedes</option>
+              <option value="Ferrari">Ferrari</option>
+              <option value="Red Bull Racing">Red Bull Racing</option>
+              <option value="Williams">Williams</option>
+              <option value="Aston Martin">Aston Martin</option>
+              <option value="Alpine">Alpine</option>
+              <option value="Haas F1 Team">Haas F1 Team</option>
+              <option value="Racing Bulls">Racing Bulls</option>
+              <option value="Audi">Audi</option>
+              <option value="Cadillac">Cadillac</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Navigation Links -->
+        <nav id="sidebar-nav" class="px-3 py-3 space-y-1.5" aria-label="Ana Menü">
+          <div class="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-zinc-500">
+            Yarış
+          </div>
+
+          <button data-tab="overview" class="nav-item active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold tracking-wide text-left">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+            </svg>
+            <span>Genel Bakış</span>
+          </button>
+
+          <button data-tab="timing" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold tracking-wide text-left">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <span>Canlı Sıralama & Tur</span>
+          </button>
+
+          <button data-tab="track-map" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold tracking-wide text-left">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
+            </svg>
+            <span>Pist Haritası</span>
+          </button>
+
+          <button data-tab="telemetry" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold tracking-wide text-left">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/>
+            </svg>
+            <span>Sürücü Karşılaştırma</span>
+          </button>
+
+          <div class="px-3 pt-4 pb-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-zinc-500">
+            Pist
+          </div>
+
+          <button data-tab="race-control" class="nav-item w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg text-sm font-semibold tracking-wide text-left">
+            <span class="flex items-center gap-3">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"/>
+              </svg>
+              <span>Race Control</span>
+            </span>
+            <span id="nav-flag-dot" class="w-2 h-2 rounded-full bg-zinc-600"></span>
+          </button>
+
+          <button data-tab="team-radio" class="nav-item w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg text-sm font-semibold tracking-wide text-left">
+            <span class="flex items-center gap-3">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
+              </svg>
+              <span>Takım Radyosu</span>
+            </span>
+            <span id="nav-radio-count" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-white/5 text-zinc-400">0</span>
+          </button>
+
+          <button data-tab="chat" class="nav-item w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg text-sm font-semibold tracking-wide text-left">
+            <span class="flex items-center gap-3">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
+              </svg>
+              <span>Canlı Sohbet</span>
+            </span>
+            <span id="nav-chat-count" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-white/5 text-zinc-400">0</span>
+          </button>
+
+          <div class="px-3 pt-4 pb-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-zinc-500">
+            Sezon
+          </div>
+
+          <button data-tab="standings" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold tracking-wide text-left">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/>
+            </svg>
+            <span>Şampiyona Sıralaması</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Sidebar Footer: Live Connection Status -->
+      <div class="p-4 border-t border-white/[0.07] space-y-2.5 bg-[#09090E]">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-zinc-500 uppercase tracking-wider">Durum</span>
+          <span id="api-status-badge" class="inline-flex items-center gap-1.5 text-zinc-400 font-semibold">
+            <span class="w-2 h-2 rounded-full bg-zinc-500"></span>
+            KONTROL EDİLİYOR
+          </span>
+        </div>
+        <div class="flex items-center justify-between text-[11px] font-mono text-zinc-500">
+          <span>Son Güncelleme</span>
+          <span id="last-updated-time">--:--:--</span>
+        </div>
+        <div class="text-[10px] text-zinc-600 leading-relaxed pt-1 border-t border-white/[0.05]">
+          OpenF1 v1 &amp; Jolpica F1 API · 2026 Sezonu
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==================== MAIN CONTENT ==================== -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Telemetry Bar -->
+      <header class="sticky top-0 z-30 h-16 bg-[#0B0B11]/95 backdrop-blur-md border-b border-white/[0.07] px-4 lg:px-6 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="sidebar-open-btn" class="lg:hidden p-2 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300" aria-label="Menüyü Aç">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+            </svg>
+          </button>
+
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span id="session-mode-pill" class="px-2 py-0.5 text-[10px] font-bold tracking-widest uppercase rounded bg-white/5 text-zinc-400 border border-white/10">
+                BEKLENİYOR
+              </span>
+              <h1 id="session-title" class="text-sm sm:text-base font-bold tracking-wide uppercase truncate text-white">
+                Canlı Yarış Kontrol Ediliyor...
+              </h1>
+            </div>
+            <div id="session-subtitle" class="text-[11px] text-zinc-400 truncate font-mono">
+              OpenF1 canlı seans durumu sorgulanıyor
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Header Controls: Spoiler Delay + Flag + Replay Mode Toggle + Refresh -->
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- Spoiler Protection (Broadcast Delay) -->
+          <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.03] border border-white/10 text-xs" title="Spoiler Koruması: Canlı yayın geriden geliyorsa verileri geciktirir">
+            <span class="text-[10px] uppercase tracking-wider text-zinc-400">Gecikme:</span>
+            <select id="spoiler-delay-select" class="bg-transparent text-xs font-mono font-bold text-white focus:outline-none cursor-pointer">
+              <option value="0" class="bg-[#0B0B11]">0s</option>
+              <option value="15" class="bg-[#0B0B11]">15s</option>
+              <option value="30" class="bg-[#0B0B11]">30s</option>
+              <option value="45" class="bg-[#0B0B11]">45s</option>
+              <option value="60" class="bg-[#0B0B11]">60s</option>
+            </select>
+          </div>
+
+          <!-- Active Track Flag Pill -->
+          <div id="header-flag-pill" class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 text-zinc-400 text-xs font-bold tracking-wider uppercase">
+            <span class="w-2 h-2 rounded-full bg-zinc-500"></span>
+            <span id="header-flag-text">SEANS YOK</span>
+          </div>
+
+          <!-- Toggle Replay Mode Button -->
+          <button id="toggle-replay-btn" class="px-3.5 py-1.5 rounded-lg bg-f1-red hover:bg-f1-redBright text-white text-xs font-bold uppercase tracking-wider shadow-[0_0_18px_rgba(225,6,0,0.38)] transition flex items-center gap-1.5 cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M8 5v14l11-7z"/>
+            </svg>
+            <span id="toggle-replay-label">Eski Yarışları Oynat</span>
+          </button>
+
+          <!-- Manual Refresh Button -->
+          <button id="manual-refresh-btn" title="Verileri Yenile" class="p-2 rounded-lg bg-f1-card border border-white/10 hover:border-f1-red/60 hover:text-white text-zinc-300 transition">
+            <svg id="refresh-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- ==================== GLOBAL REPLAY & TIME-SLICE BAR (Visible only in Replay Mode) ==================== -->
+      <section id="replay-bar" class="hidden border-b border-f1-red/30 bg-gradient-to-r from-[#14090C] via-[#12121B] to-[#0D0D15] px-4 lg:px-6 py-3 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="px-2 py-0.5 rounded bg-f1-red/20 border border-f1-red/50 text-f1-redBright text-[10px] font-bold tracking-widest uppercase">
+              GEÇMİŞ YARIŞ
+            </span>
+            <select id="session-selector" class="bg-[#0B0B11] border border-white/15 hover:border-f1-red/60 text-xs sm:text-sm text-white rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-f1-red max-w-[260px] sm:max-w-[320px] cursor-pointer">
+              <option value="latest">En Güncel Tamamlanan Yarış</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="replay-play-btn" class="px-3 py-1.5 rounded-lg bg-f1-red hover:bg-f1-redBright text-white text-xs font-bold uppercase tracking-wider transition flex items-center gap-1.5">
+              <span id="replay-play-label">OYNAT</span>
+            </button>
+            <select id="replay-speed-select" class="bg-[#0B0B11] border border-white/15 rounded-lg px-2 py-1.5 text-xs font-mono text-zinc-200 focus:outline-none focus:border-f1-red">
+              <option value="1">1x</option>
+              <option value="5" selected>5x</option>
+              <option value="15">15x</option>
+              <option value="30">30x</option>
+              <option value="60">60x</option>
+            </select>
+            <div class="px-3 py-1.5 rounded-lg bg-black/50 border border-white/10 font-mono text-xs flex items-center gap-2">
+              <span class="text-zinc-500">SAAT:</span>
+              <span id="replay-clock-display" class="text-white font-bold">--:--:--</span>
+              <span id="replay-lap-display" class="text-f1-redBright font-bold pl-1.5 border-l border-white/10">TUR --</span>
+            </div>
+            <button id="exit-replay-btn" class="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-zinc-300 hover:text-white transition">
+              Canlı Beklemeye Dön
+            </button>
+          </div>
+        </div>
+
+        <!-- Draggable Timeline Scrubber + Clickable Time-Slice Chips -->
+        <div class="space-y-2">
+          <div class="flex items-center gap-3">
+            <span id="replay-start-label" class="text-[11px] font-mono text-zinc-400 shrink-0">--:--</span>
+            <input id="replay-timeline-slider" type="range" min="0" max="1000" value="1000" class="flex-1 accent-[#E10600] cursor-pointer" />
+            <span id="replay-end-label" class="text-[11px] font-mono text-zinc-400 shrink-0">--:--</span>
+          </div>
+          <!-- Clickable Clock Hour/Time-Slice Chips -->
+          <div id="replay-time-slices" class="flex items-center gap-1.5 overflow-x-auto pb-0.5 custom-scroll"></div>
+        </div>
+      </section>
+
+      <!-- Weather & Track Status Ribbon -->
+      <section id="weather-ribbon" class="border-b border-white/[0.06] bg-[#0D0D14]/80 px-4 lg:px-6 py-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-4 text-xs text-zinc-500">
+          <span>Canlı yarış bekleniyor — pist ve hava verisi aktif seans başladığında görünecektir.</span>
+        </div>
+      </section>
+
+      <!-- Main Tab Viewport -->
+      <main class="flex-1 p-4 lg:p-6 space-y-6 max-w-[1800px] w-full mx-auto">
+
+        <!-- Global Error / Info Banner -->
+        <div id="global-alert" class="hidden rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs sm:text-sm text-amber-200 flex items-center justify-between gap-3">
+          <span id="global-alert-text"></span>
+          <button id="global-alert-close" class="text-amber-300 hover:text-white text-xs font-bold">KAPAT</button>
+        </div>
+
+        <!-- ==================== TAB 1: OVERVIEW ==================== -->
+        <section id="tab-overview" class="tab-panel space-y-6">
+          <!-- Optional Team Mode Focus Panel (Visible only when a specific team is selected) -->
+          <div id="team-focus-panel" class="hidden space-y-3"></div>
+
+          <!-- Top KPI Summary Cards -->
+          <div id="overview-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="f1-card p-4">
+              <div class="text-[11px] uppercase tracking-widest text-zinc-500">Yarış Lideri</div>
+              <div id="kpi-leader" class="text-xl font-bold mt-1 text-zinc-500">--</div>
+              <div id="kpi-leader-sub" class="text-xs font-mono text-zinc-600 mt-0.5">Aktif seans yok</div>
+            </div>
+            <div class="f1-card p-4">
+              <div class="text-[11px] uppercase tracking-widest text-zinc-500">En Hızlı Tur</div>
+              <div id="kpi-fastest-lap" class="text-xl font-bold mt-1 text-zinc-500 font-mono">--:--.---</div>
+              <div id="kpi-fastest-driver" class="text-xs text-zinc-600 mt-0.5">--</div>
+            </div>
+            <div class="f1-card p-4">
+              <div class="text-[11px] uppercase tracking-widest text-zinc-500">Geçişler</div>
+              <div id="kpi-overtakes" class="text-xl font-bold mt-1 text-zinc-500 font-mono">--</div>
+              <div id="kpi-overtakes-sub" class="text-xs text-zinc-600 mt-0.5">Seçili zamana kadar</div>
+            </div>
+            <div class="f1-card p-4">
+              <div class="text-[11px] uppercase tracking-widest text-zinc-500">Toplam Pit Stop</div>
+              <div id="kpi-pitstops" class="text-xl font-bold mt-1 text-zinc-500 font-mono">--</div>
+              <div id="kpi-pitstops-sub" class="text-xs text-zinc-600 mt-0.5">En hızlı pit: --</div>
+            </div>
+          </div>
+
+          <!-- Split Layout: Left Live Timing Compact + Right Live Track Map & Feeds -->
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+            <!-- Left 7 cols: Live Timing -->
+            <div class="xl:col-span-7 f1-card overflow-hidden flex flex-col">
+              <div class="f1-card-header flex items-center justify-between">
+                <div>
+                  <h2 class="text-sm font-bold uppercase tracking-wider text-white">Sıralama</h2>
+                </div>
+                <button data-goto-tab="timing" class="text-xs text-f1-redBright hover:underline font-semibold uppercase tracking-wider">
+                  Tam Tablo →
+                </button>
+              </div>
+              <div id="overview-timing-container" class="overflow-x-auto flex-1"></div>
+            </div>
+
+            <!-- Right 5 cols: Mini Track Map + Mini Race Control & Overtakes -->
+            <div class="xl:col-span-5 space-y-6">
+              <!-- Live Mini Track Map -->
+              <div class="f1-card overflow-hidden">
+                <div class="f1-card-header flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <span id="mini-map-dot" class="w-2 h-2 rounded-full bg-zinc-600"></span>
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-white">Pist Haritası</h2>
+                  </div>
+                  <button data-goto-tab="track-map" class="text-xs text-f1-redBright hover:underline font-semibold uppercase tracking-wider">
+                    Tam Ekran →
+                  </button>
+                </div>
+                <div class="relative bg-[#09090E] p-3">
+                  <canvas id="mini-track-canvas" class="w-full h-[290px] block rounded-lg"></canvas>
+                  <div id="mini-map-overlay" class="absolute inset-0 flex items-center justify-center p-4 text-center">
+                    <span class="text-xs font-mono text-zinc-400 bg-black/75 px-3.5 py-2 rounded-lg border border-white/10">Aktif canlı seans yok</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Live Race Control + Latest Overtakes -->
+              <div class="f1-card overflow-hidden">
+                <div class="f1-card-header flex items-center justify-between">
+                  <h2 class="text-sm font-bold uppercase tracking-wider text-white">Race Control &amp; Son Geçişler</h2>
+                  <button data-goto-tab="race-control" class="text-xs text-f1-redBright hover:underline font-semibold uppercase tracking-wider">
+                    Tümü →
+                  </button>
+                </div>
+                <div id="overview-rc-container" class="p-3 space-y-2 max-h-[260px] overflow-y-auto custom-scroll"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 2: FULL LIVE TIMING ==================== -->
+        <section id="tab-timing" class="tab-panel hidden space-y-5">
+          <div class="f1-card overflow-hidden">
+            <div class="f1-card-header flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-base font-bold uppercase tracking-wider text-white">Sıralama ve Turlar</h2>
+                <p class="text-xs text-zinc-400">
+                  <span class="inline-block w-2 h-2 rounded-sm bg-purple-500 mr-1"></span>En İyi Sektör
+                  <span class="inline-block w-2 h-2 rounded-sm bg-emerald-500 ml-3 mr-1"></span>Kişisel En İyi
+                  <span class="inline-block w-2 h-2 rounded-sm bg-amber-400 ml-3 mr-1"></span>Yavaş Sektör
+                </p>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="timing-search" type="text" placeholder="Sürücü veya takım ara..." class="bg-f1-bg border border-white/10 rounded-lg px-3 py-1.5 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-f1-red" />
+              </div>
+            </div>
+            <div id="full-timing-container" class="overflow-x-auto"></div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 3: TRACK MAP ==================== -->
+        <section id="tab-track-map" class="tab-panel hidden space-y-5">
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+            <div class="xl:col-span-9 f1-card overflow-hidden flex flex-col">
+              <div class="f1-card-header flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 class="text-base font-bold uppercase tracking-wider text-white">Pist Haritası</h2>
+                  <p id="map-circuit-meta" class="text-xs text-zinc-400 font-mono">Aktif yarış bekleniyor</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button id="map-toggle-labels" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-zinc-200">
+                    İsimler: AÇIK
+                  </button>
+                </div>
+              </div>
+
+              <!-- Canvas Viewport -->
+              <div class="relative bg-[#07070B] p-4 flex-1 min-h-[480px] flex items-center justify-center">
+                <canvas id="full-track-canvas" class="w-full h-[500px] block rounded-lg"></canvas>
+                <div id="full-map-overlay" class="absolute inset-0 flex items-center justify-center p-4 text-center">
+                  <span class="text-xs font-mono text-zinc-300 bg-black/80 px-4 py-2.5 rounded-lg border border-white/10">Aktif canlı seans yok — eski bir yarışı görmek için üstten "Eski Yarışları Oynat"a bas.</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Side Legend: Live Order on Map -->
+            <div class="xl:col-span-3 f1-card overflow-hidden flex flex-col max-h-[600px]">
+              <div class="f1-card-header">
+                <h3 class="text-sm font-bold uppercase tracking-wider text-white">Pistteki Sürücüler</h3>
+                <p class="text-[11px] text-zinc-500">Vurgulamak için sürücüye tıkla</p>
+              </div>
+              <div id="map-driver-list" class="p-2.5 space-y-1 overflow-y-auto custom-scroll flex-1"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 4: 2-DRIVER TELEMETRY COMPARISON ==================== -->
+        <section id="tab-telemetry" class="tab-panel hidden space-y-6">
+          <div id="telemetry-empty-state" class="hidden f1-card p-10 text-center space-y-3"></div>
+
+          <div id="telemetry-content" class="space-y-6">
+            <!-- Driver & Lap Selector Bar -->
+            <div class="f1-card p-4">
+              <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                <div>
+                  <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-1.5">1. Sürücü</label>
+                  <select id="compare-driver-a" class="w-full bg-f1-bg border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-f1-red"></select>
+                </div>
+                <div>
+                  <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-1.5">2. Sürücü</label>
+                  <select id="compare-driver-b" class="w-full bg-f1-bg border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-f1-red"></select>
+                </div>
+                <div>
+                  <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-1.5">Telemetri Turu</label>
+                  <select id="compare-lap-select" class="w-full bg-f1-bg border border-white/15 rounded-lg px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-f1-red"></select>
+                </div>
+                <div>
+                  <button id="compare-run-btn" class="w-full py-2 px-4 rounded-lg bg-f1-red hover:bg-f1-redBright text-white font-bold text-sm uppercase tracking-wider shadow-[0_0_20px_rgba(225,6,0,0.35)] transition">
+                    Karşılaştır
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Head-to-Head KPI Banner -->
+            <div id="compare-summary" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+
+            <!-- Charts Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div class="f1-card p-4">
+                <div class="flex items-center justify-between mb-3">
+                  <div>
+                    <h3 class="text-sm font-bold uppercase tracking-wider text-white">Hız Telemetrisi (km/h)</h3>
+                    <p class="text-[11px] text-zinc-500">Tur mesafesine göre anlık hız karşılaştırması</p>
+                  </div>
+                  <span id="telemetry-status-badge" class="text-[11px] font-mono text-zinc-400">Hazır</span>
+                </div>
+                <div class="h-[280px] relative">
+                  <canvas id="chart-speed"></canvas>
+                </div>
+              </div>
+
+              <div class="f1-card p-4">
+                <div class="flex items-center justify-between mb-3">
+                  <div>
+                    <h3 class="text-sm font-bold uppercase tracking-wider text-white">Gaz (%) &amp; Fren Telemetrisi</h3>
+                    <p class="text-[11px] text-zinc-500">Gaz pedalı yüzdesi ve frenleme bölgeleri (2026 Aktif Aero)</p>
+                  </div>
+                </div>
+                <div class="h-[280px] relative">
+                  <canvas id="chart-throttle-brake"></canvas>
+                </div>
+              </div>
+
+              <div class="f1-card p-4">
+                <div class="mb-3">
+                  <h3 class="text-sm font-bold uppercase tracking-wider text-white">Tur Zamanı Karşılaştırması (sn)</h3>
+                  <p class="text-[11px] text-zinc-500">Tüm yarış turları boyunca tempo karşılaştırması</p>
+                </div>
+                <div class="h-[270px] relative">
+                  <canvas id="chart-laptimes"></canvas>
+                </div>
+              </div>
+
+              <div class="f1-card p-4">
+                <div class="mb-3">
+                  <h3 class="text-sm font-bold uppercase tracking-wider text-white">Sürücüler Arası Gap (Fark) Gelişimi</h3>
+                  <p class="text-[11px] text-zinc-500">Pozitif değer 1. sürücünün önde olduğunu gösterir (sn)</p>
+                </div>
+                <div class="h-[270px] relative">
+                  <canvas id="chart-gap"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 5: RACE CONTROL & OVERTAKES ==================== -->
+        <section id="tab-race-control" class="tab-panel hidden space-y-6">
+          <div id="rc-flag-banner" class="f1-card p-5 border-l-4 border-zinc-600 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="text-[11px] uppercase tracking-[0.2em] text-zinc-400">Aktif Pist Bayrak Durumu</div>
+              <div id="rc-flag-title" class="text-2xl font-bold uppercase tracking-wider text-zinc-400 mt-1">AKTİF SEANS YOK</div>
+              <div id="rc-flag-message" class="text-xs font-mono text-zinc-500 mt-1">Canlı seans bekleniyor veya replay modundan bir yarış seçin.</div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button data-rc-filter="ALL" class="rc-filter-btn active px-3 py-1.5 rounded-lg text-xs font-semibold uppercase">Tümü</button>
+              <button data-rc-filter="Flag" class="rc-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold uppercase">Bayraklar</button>
+              <button data-rc-filter="SafetyCar" class="rc-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold uppercase">SC / VSC</button>
+              <button data-rc-filter="Other" class="rc-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold uppercase">Cezalar &amp; Diğer</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-7 f1-card overflow-hidden">
+              <div class="f1-card-header flex items-center justify-between">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-white">Race Control</h2>
+                <span id="rc-count-badge" class="text-xs font-mono text-zinc-400">0 mesaj</span>
+              </div>
+              <div id="rc-full-list" class="divide-y divide-white/[0.06] max-h-[580px] overflow-y-auto custom-scroll"></div>
+            </div>
+
+            <div class="lg:col-span-5 f1-card overflow-hidden">
+              <div class="f1-card-header flex items-center justify-between">
+                <div>
+                  <h2 class="text-sm font-bold uppercase tracking-wider text-white">Geçişler</h2>
+                </div>
+                <span id="overtake-count-badge" class="text-xs font-mono text-f1-redBright">0 geçiş</span>
+              </div>
+              <div id="overtakes-list" class="divide-y divide-white/[0.06] max-h-[580px] overflow-y-auto custom-scroll"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 6: TEAM RADIO ==================== -->
+        <section id="tab-team-radio" class="tab-panel hidden space-y-5">
+          <div class="f1-card p-4 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <h2 class="text-base font-bold uppercase tracking-wider text-white">Takım Radyosu</h2>
+                <span id="radio-ai-status" class="hidden text-[11px] font-mono px-2 py-0.5 rounded bg-f1-red/15 border border-f1-red/35 text-f1-redBright">
+                  AI Hazır
+                </span>
+              </div>
+              <p class="text-xs text-zinc-400 mt-0.5">Kayıt saati, tur bilgisi, ses oynatıcı ve otomatik AI konuşma dökümü</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button id="radio-transcribe-all-btn" class="px-3 py-1.5 rounded-lg bg-f1-red/15 hover:bg-f1-red border border-f1-red/45 text-f1-redBright hover:text-white text-xs font-bold uppercase tracking-wider transition cursor-pointer">
+                Tümünü Yazıya Dök (AI)
+              </button>
+              <select id="radio-driver-filter" class="bg-f1-bg border border-white/15 rounded-lg px-3 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-f1-red">
+                <option value="ALL">Tüm Sürücüler</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="team-radio-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- ==================== TAB 7: LIVE RACE CHAT (FIREBASE) ==================== -->
+        <section id="tab-chat" class="tab-panel hidden space-y-4">
+          <div class="f1-card p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="flex flex-wrap items-center gap-3">
+                <h2 class="text-base font-bold uppercase tracking-wider text-white">Canlı Sohbet</h2>
+                <span id="chat-connection-status" class="inline-flex items-center gap-1.5 text-[11px] font-mono text-amber-300">
+                  <span class="w-2 h-2 rounded-full bg-amber-400"></span>Önizleme
+                </span>
+              </div>
+              <p class="text-xs text-zinc-400 mt-0.5">Takım Modu'nda seçtiğin takım mesajlarının yanında rozet olarak görünür</p>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button id="chat-room-general" class="standings-subtab active px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider cursor-pointer">
+                Genel Sohbet
+              </button>
+              <button id="chat-room-team" class="standings-subtab hidden px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider cursor-pointer">
+                Takım Odası
+              </button>
+            </div>
+          </div>
+
+          <!-- Firebase Configuration Helper Banner (hidden automatically once firebaseConfig is set) -->
+          <div id="chat-firebase-setup-banner" class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200 leading-relaxed">
+            <strong class="text-amber-100">Firebase Henüz Bağlı Değil (Yerel Önizleme Modu):</strong>
+            Şu an yazdığın mesajlar test amaçlı sadece kendi tarayıcında görünür. Tüm ziyaretçilerin canlı konuşabilmesi için
+            <code class="px-1 py-0.5 rounded bg-black/40 text-amber-100">js/api/firebase.js</code> içindeki
+            <code class="px-1 py-0.5 rounded bg-black/40 text-amber-100">FIREBASE_CONFIG</code> alanına kendi Firebase proje anahtarlarını yapıştırman yeterli.
+          </div>
+
+          <!-- Chat Container -->
+          <div class="f1-card overflow-hidden flex flex-col h-[560px]">
+            <!-- Messages Stream -->
+            <div id="chat-messages-list" class="flex-1 p-4 space-y-3 overflow-y-auto custom-scroll"></div>
+
+            <!-- Composer Bar -->
+            <form id="chat-form" class="p-3.5 bg-[#0C0C13] border-t border-white/[0.08] space-y-2">
+              <div id="chat-error-msg" class="hidden text-xs text-red-400 font-semibold"></div>
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <input
+                  id="chat-nickname-input"
+                  type="text"
+                  maxlength="24"
+                  placeholder="Takma adın..."
+                  class="sm:w-44 bg-f1-bg border border-white/15 focus:border-f1-red rounded-lg px-3 py-2 text-xs font-semibold text-white placeholder-zinc-500 focus:outline-none"
+                />
+                <div class="flex-1 relative">
+                  <input
+                    id="chat-message-input"
+                    type="text"
+                    maxlength="280"
+                    placeholder="Yarış hakkında bir mesaj yaz..."
+                    class="w-full bg-f1-bg border border-white/15 focus:border-f1-red rounded-lg pl-3 pr-14 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none"
+                  />
+                  <span id="chat-char-count" class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono text-zinc-500">0/280</span>
+                </div>
+                <button
+                  id="chat-send-btn"
+                  type="submit"
+                  class="px-5 py-2 rounded-lg bg-f1-red hover:bg-f1-redBright text-white text-xs font-bold uppercase tracking-wider shadow-[0_0_16px_rgba(225,6,0,0.35)] transition cursor-pointer shrink-0"
+                >
+                  Gönder
+                </button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 8: CHAMPIONSHIP STANDINGS ==================== -->
+        <section id="tab-standings" class="tab-panel hidden space-y-5">
+          <div class="f1-card p-4 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 class="text-base font-bold uppercase tracking-wider text-white">Şampiyona</h2>
+              <p id="standings-source-note" class="text-xs text-zinc-400">Jolpica F1 API</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="standings-tab-drivers" class="standings-subtab active px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider">
+                Sürücüler (WDC)
+              </button>
+              <button id="standings-tab-constructors" class="standings-subtab px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider">
+                Takımlar (WCC)
+              </button>
+            </div>
+          </div>
+
+          <div class="f1-card overflow-hidden">
+            <div id="standings-container" class="overflow-x-auto"></div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== F1 TV ANIMATED BATTLE RADAR (BOTTOM DOCK) ==================== -->
+  <div id="battle-radar-dock" class="hidden fixed bottom-4 left-4 right-4 lg:left-[17.5rem] z-40 pointer-events-none flex justify-center">
+    <!-- Populated dynamically by battleRadar.js -->
+  </div>
+
+  <!-- Main ES Module Entry -->
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
